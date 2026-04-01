@@ -1,4 +1,5 @@
-﻿<html>
+<!DOCTYPE html>
+<html>
 
 <head>
     <title>Screen Message</title>
@@ -25,62 +26,332 @@
     <meta name="msapplication-config" content="/assets/favicon/browserconfig.xml?v=algmJeNNWX">
     <meta name="theme-color" content="#ffffff">
 
-    <!-- CSS -->
-    <link rel="stylesheet" href="assets/main.css" />
+    <!-- Fonts -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Noto+Sans+TC&display=swap" />
 
-    <!-- Scripts -->
-    <script src="//cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
-    <script src="assets/main.js"></script>
+    <!-- Master CSS Runtime -->
+    <script src="https://cdn.master.co/css-runtime@2"></script>
+
+    <!-- Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+    <style>
+        *, *::before, *::after {
+            font-family: 'Noto Sans TC', sans-serif;
+            box-sizing: border-box;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        .rainbow-bg {
+            background: linear-gradient(90deg, #ff2400, #e81d1d, #e8b71d, #e3e81d, #1de840, #1ddde8, #2b1de8, #dd00f3, #dd00f3) !important;
+        }
+    </style>
 </head>
 
-<body onload="init()" onresize="adjust()">
-    <textarea id="textarea" onKeyUp="adjust()" onpaste="adjust()" oninput="adjust()" spellcheck="false">(っ・Д・)っ</textarea>
-    <input type="color" id="colorPicker" style="display: none">
-    <span id="test"></span>
+<body>
+<div id="app"
+    :style="appStyle"
+    class="rel w:100vw h:100vh overflow:hidden transition:background_.6s">
 
-    <div id="sidepanel">
-        <div class="buttonGroup">
-            <span class="title">
-				背景顏色
-			</span>
-            <button onclick="background('white')" style="background:white;"></button>
-            <button onclick="background('black')" style="background:black;"></button>
-            <button onclick="background('red')" style="background:red;"></button>
-            <button onclick="background('orange')" style="background:orange;"></button>
-            <button onclick="background('yellow')" style="background:yellow;"></button>
-            <button onclick="background('green')" style="background:green;"></button>
-            <button onclick="background('blue')" style="background:blue;"></button>
-            <button onclick="background('indigo')" style="background:indigo;"></button>
-            <button onclick="background('purple')" style="background:purple;"></button>
-            <button onclick="background('rainbow')" class="rainbow-background"></button>
-            <button onclick="background('custom')" class="withText">自訂</button>
-        </div>
-        <div class="buttonGroup">
-            <span class="title">
-				文字顏色
-			</span>
-            <button onclick="fontColor('white')" style="background:white;"></button>
-            <button onclick="fontColor('black')" style="background:black;"></button>
-            <button onclick="fontColor('red')" style="background:red;"></button>
-            <button onclick="fontColor('orange')" style="background:orange;"></button>
-            <button onclick="fontColor('yellow')" style="background:yellow;"></button>
-            <button onclick="fontColor('green')" style="background:green;"></button>
-            <button onclick="fontColor('blue')" style="background:blue;"></button>
-            <button onclick="fontColor('indigo')" style="background:indigo;"></button>
-            <button onclick="fontColor('purple')" style="background:purple;"></button>
-            <button onclick="fontColor('rainbow')" class="rainbow-background"></button>
-            <button onclick="fontColor('custom')" class="withText">自訂</button>
-        </div>
-        <div class="buttonGroup">
-            <span class="title">
-				文字效果
-			</span>
-            <button onclick="mode('blink')" class="withText largeButton">閃爍</button>
-            <button onclick="mode('pulse')" class="withText largeButton">脈衝</button>
+    <!-- Hidden span for measuring text dimensions -->
+    <span
+        ref="testEl"
+        class="abs visibility:hidden top:0 left:0 font-size:30px white-space:pre border:0 p:.1em m:0"
+    ></span>
+
+    <!-- Hidden color picker -->
+    <input type="color" ref="colorPickerEl" style="display:none" />
+
+    <!-- Main textarea -->
+    <textarea
+        ref="textareaEl"
+        v-model="text"
+        @input="scheduleAdjust"
+        @paste="scheduleAdjust"
+        :style="textareaStyle"
+        spellcheck="false"
+        class="abs top:0 left:0 w:full h:full m:0 border:0 bg:transparent line-height:normal vertical-align:middle text-align:center overflow:hidden resize:none outline:none transition:.2s"
+    ></textarea>
+
+    <!-- Side Panel -->
+    <div
+        :style="sidepanelStyle"
+        class="fixed top:0 flex flex-direction:column w:15em p:1em h:full bg:white border-right:3px_solid_gray overflow-y:auto transition:left_.6s"
+    >
+        <!-- Background Color -->
+        <div class="flex flex-wrap">
+            <span class="w:full margin-top:.8em margin-bottom:.2em">背景顏色</span>
+            <button
+                v-for="c in namedColors" :key="'bg-'+c"
+                @click="setBackground(c)"
+                :style="{ background: c }"
+                class="w:2em h:2em border-radius:50% border:2px_solid_#666 margin:.1em cursor:pointer box-shadow:none"
+            ></button>
+            <button @click="setBackground('rainbow')"
+                class="w:2em h:2em border-radius:50% border:2px_solid_#666 margin:.1em cursor:pointer rainbow-bg"
+            ></button>
+            <button @click="setBackground('custom')"
+                class="border-radius:1em border:2px_solid_#666 padding-left:.6em padding-right:.6em h:2em bg:#f2f2f2 cursor:pointer margin:.1em"
+            >自訂</button>
         </div>
 
+        <!-- Font Color -->
+        <div class="flex flex-wrap">
+            <span class="w:full margin-top:.8em margin-bottom:.2em">文字顏色</span>
+            <button
+                v-for="c in namedColors" :key="'fg-'+c"
+                @click="setFontColor(c)"
+                :style="{ background: c }"
+                class="w:2em h:2em border-radius:50% border:2px_solid_#666 margin:.1em cursor:pointer box-shadow:none"
+            ></button>
+            <button @click="setFontColor('rainbow')"
+                class="w:2em h:2em border-radius:50% border:2px_solid_#666 margin:.1em cursor:pointer rainbow-bg"
+            ></button>
+            <button @click="setFontColor('custom')"
+                class="border-radius:1em border:2px_solid_#666 padding-left:.6em padding-right:.6em h:2em bg:#f2f2f2 cursor:pointer margin:.1em"
+            >自訂</button>
+        </div>
+
+        <!-- Text Effects -->
+        <div class="flex flex-wrap">
+            <span class="w:full margin-top:.8em margin-bottom:.2em">文字效果</span>
+            <button
+                @click="toggleMode('blink')"
+                :class="modes.includes('blink') ? 'bg:#ccc' : 'bg:#f2f2f2'"
+                class="w:5em h:3em border-radius:1em border:2px_solid_#666 font-size:1em cursor:pointer margin:.1em"
+            >閃爍</button>
+            <button
+                @click="toggleMode('pulse')"
+                :class="modes.includes('pulse') ? 'bg:#ccc' : 'bg:#f2f2f2'"
+                class="w:5em h:3em border-radius:1em border:2px_solid_#666 font-size:1em cursor:pointer margin:.1em"
+            >脈衝</button>
+        </div>
     </div>
+</div>
 
+<script>
+const { createApp, ref, computed, onMounted, onBeforeUnmount } = Vue;
+
+createApp({
+    setup() {
+        const text = ref('(っ・Д・)っ');
+        const textareaEl = ref(null);
+        const testEl = ref(null);
+        const colorPickerEl = ref(null);
+        const panelVisible = ref(false);
+        const modes = ref([]);
+
+        // "setting" = value stored in hash; "display" = actual rendered CSS color
+        // (they differ when rainbow is active — the interval updates display continuously)
+        const bgSetting = ref('');
+        const bgDisplay = ref('');
+        const fgSetting = ref('');
+        const fgDisplay = ref('');
+
+        // Textarea layout — updated by doAdjust()
+        const fontSize = ref('30px');
+        const padTop = ref('0px');
+        const padBottom = ref('0px');
+        const padLeft = ref('0px');
+        const padRight = ref('0px');
+        const opacity = ref(1);
+        const displayProp = ref('');
+
+        const namedColors = ['white', 'black', 'red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'purple'];
+        const rainbowColors = [
+            'rgb(255,0,0)', 'rgb(255,127,0)', 'rgb(255,255,0)', 'rgb(127,255,0)',
+            'rgb(0,255,0)', 'rgb(0,255,127)', 'rgb(0,255,255)', 'rgb(0,127,255)',
+            'rgb(0,0,255)', 'rgb(127,0,255)', 'rgb(255,0,255)', 'rgb(255,0,127)'
+        ];
+
+        const intervals = {};
+        const rainbowPos = { background: 0, color: 0 };
+
+        const appStyle = computed(() => ({
+            background: bgDisplay.value || undefined,
+        }));
+
+        const textareaStyle = computed(() => ({
+            fontSize: fontSize.value,
+            paddingTop: padTop.value,
+            paddingBottom: padBottom.value,
+            paddingLeft: padLeft.value,
+            paddingRight: padRight.value,
+            opacity: opacity.value,
+            display: displayProp.value || undefined,
+            color: fgDisplay.value || undefined,
+        }));
+
+        const sidepanelStyle = computed(() => ({
+            left: panelVisible.value ? '0' : '-18em',
+        }));
+
+        // Debounced adjust: cancels any pending call before scheduling a new one
+        let adjustTimer = null;
+        function scheduleAdjust() {
+            clearTimeout(adjustTimer);
+            adjustTimer = setTimeout(doAdjust, 300);
+        }
+
+        function doAdjust() {
+            const sp = testEl.value;
+            if (!sp) return;
+
+            sp.textContent = text.value;
+            if (text.value.slice(-1) === '\n') sp.innerHTML += '.';
+
+            const ratioX = window.innerWidth / sp.offsetWidth;
+            const ratioY = window.innerHeight / sp.offsetHeight;
+            const ratio = Math.min(ratioX, ratioY);
+
+            fontSize.value = Math.floor(30 * ratio) + 'px';
+
+            const newH = Math.ceil(sp.offsetHeight * ratio);
+            const vPad = Math.floor((window.innerHeight - newH) / 2);
+            padTop.value = vPad + 'px';
+            padBottom.value = vPad + 'px';
+
+            const newW = Math.ceil(sp.offsetWidth * ratio);
+            const hPad = Math.max(0, Math.floor((window.innerWidth - newW) / 2));
+            padLeft.value = hPad + 'px';
+            padRight.value = hPad + 'px';
+
+            setHash();
+        }
+
+        // Rainbow
+        function startRainbow(type) {
+            rainbowPos[type] = 0;
+            intervals[type + 'rainbow'] = setInterval(() => {
+                if (rainbowPos[type] + 1 === rainbowColors.length) rainbowPos[type] = -1;
+                const c = rainbowColors[rainbowPos[type]];
+                if (type === 'background') bgDisplay.value = c;
+                else fgDisplay.value = c;
+                rainbowPos[type]++;
+            }, 200);
+        }
+
+        function stopRainbow(type) {
+            clearInterval(intervals[type + 'rainbow']);
+            delete intervals[type + 'rainbow'];
+        }
+
+        // Color
+        function setColor(type, color) {
+            stopRainbow(type);
+            if (color === 'custom') {
+                colorPickerEl.value.click();
+                colorPickerEl.value.onchange = () => {
+                    const val = colorPickerEl.value.value;
+                    if (type === 'background') { bgSetting.value = val; bgDisplay.value = val; }
+                    else { fgSetting.value = val; fgDisplay.value = val; }
+                    setHash();
+                };
+                return;
+            }
+            if (type === 'background') {
+                bgSetting.value = color;
+                if (color !== 'rainbow') bgDisplay.value = color;
+            } else {
+                fgSetting.value = color;
+                if (color !== 'rainbow') fgDisplay.value = color;
+            }
+            if (color === 'rainbow') startRainbow(type);
+            setHash();
+        }
+
+        function setBackground(c) { setColor('background', c); }
+        function setFontColor(c) { setColor('color', c); }
+
+        // Modes
+        function toggleMode(name) {
+            if (modes.value.includes(name)) {
+                clearInterval(intervals[name]);
+                delete intervals[name];
+                if (name === 'pulse') opacity.value = 1;
+                if (name === 'blink') displayProp.value = '';
+                modes.value = modes.value.filter(m => m !== name);
+            } else {
+                modes.value = [...modes.value, name];
+                let toggle = true;
+                if (name === 'pulse') {
+                    intervals.pulse = setInterval(() => {
+                        opacity.value = toggle ? 0 : 1;
+                        toggle = !toggle;
+                    }, 400);
+                } else if (name === 'blink') {
+                    intervals.blink = setInterval(() => {
+                        displayProp.value = toggle ? 'none' : '';
+                        toggle = !toggle;
+                    }, 400);
+                }
+            }
+            setHash();
+        }
+
+        // Hash persistence
+        function setHash() {
+            let h = '#text=' + encodeURIComponent(text.value);
+            if (bgSetting.value) h += ';background=' + encodeURIComponent(bgSetting.value);
+            if (fgSetting.value) h += ';color=' + encodeURIComponent(fgSetting.value);
+            if (modes.value.length) h += ';modes=' + encodeURIComponent(modes.value.join(','));
+            window.location.hash = h;
+        }
+
+        function getHashData() {
+            const data = {};
+            window.location.hash.split(';').forEach(part => {
+                const i = part.indexOf('=');
+                if (i !== -1) data[part.slice(0, i)] = part.slice(i + 1);
+            });
+            if ('#text' in data) text.value = decodeURIComponent(data['#text']);
+            if ('background' in data) setBackground(decodeURIComponent(data['background']));
+            if ('color' in data) setFontColor(decodeURIComponent(data['color']));
+            if ('modes' in data) decodeURIComponent(data['modes']).split(',').filter(Boolean).forEach(toggleMode);
+        }
+
+        onMounted(() => {
+            getHashData();
+
+            const mobile = typeof window.orientation !== 'undefined' || navigator.userAgent.includes('IEMobile');
+            if (mobile) {
+                let startX = 0;
+                document.addEventListener('touchstart', e => { startX = e.touches[0].clientX; });
+                document.addEventListener('touchend', e => {
+                    panelVisible.value = e.changedTouches[0].clientX >= startX;
+                });
+            } else {
+                const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
+                const panelWidth = 15 * rootFontSize;
+                document.addEventListener('mousemove', e => {
+                    panelVisible.value = e.pageX <= panelWidth;
+                });
+            }
+
+            window.addEventListener('resize', scheduleAdjust);
+            scheduleAdjust();
+        });
+
+        onBeforeUnmount(() => {
+            Object.values(intervals).forEach(clearInterval);
+            clearTimeout(adjustTimer);
+            window.removeEventListener('resize', scheduleAdjust);
+        });
+
+        return {
+            text, textareaEl, testEl, colorPickerEl,
+            namedColors, modes,
+            appStyle, textareaStyle, sidepanelStyle,
+            scheduleAdjust, setBackground, setFontColor, toggleMode,
+        };
+    }
+}).mount('#app');
+</script>
 </body>
 
 </html>
